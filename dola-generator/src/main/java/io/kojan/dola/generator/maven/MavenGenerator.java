@@ -130,6 +130,37 @@ class MavenGenerator implements Generator {
         return sb.toString();
     }
 
+    /**
+     * Generates {@code bundled(mvn(...))} provides from the {@code bundledArtifacts} property of
+     * the artifact, which lists {@code groupId:artifactId:extension[:classifier]:version}
+     * coordinates separated by {@code ;}, where the version may be empty if it is not known.
+     */
+    private void addBundledProvides(Collector collector, UniqueArtifact umd) {
+        String bundled = umd.amd.getProperties().getProperty("bundledArtifacts");
+        if (bundled == null) {
+            return;
+        }
+        for (String item : bundled.split(";")) {
+            String[] tokens = item.split(":", -1);
+            if (tokens.length != 4 && tokens.length != 5) {
+                if (!item.isBlank()) {
+                    Logger.debug("Invalid bundled artifact coordinates: " + item);
+                }
+                continue;
+            }
+            String classifier = tokens.length == 5 ? tokens[3] : "";
+            String version = tokens[tokens.length - 1];
+            Artifact art =
+                    Artifact.of(
+                            tokens[0], tokens[1], tokens[2], classifier, Artifact.DEFAULT_VERSION);
+            String prov = "bundled(" + formatDep(art, null, null) + ")";
+            if (!version.isEmpty()) {
+                prov += " = " + version.replace('-', '.');
+            }
+            collector.addProvides(umd.pkg.path, prov);
+        }
+    }
+
     private void error(String msg) {
         context.eval("%{error:" + msg + "}");
     }
@@ -233,6 +264,7 @@ class MavenGenerator implements Generator {
             for (Artifact art : umd.artifacts) {
                 collector.addProvides(umd.pkg.path, formatDep(art, umd.rpmVersion, umd.namespace));
             }
+            addBundledProvides(collector, umd);
             if (umd.pkg.pomOnly) {
                 Path pomPath =
                         buildRoot.resolve(Path.of("/").relativize(Path.of(umd.amd.getPath())));

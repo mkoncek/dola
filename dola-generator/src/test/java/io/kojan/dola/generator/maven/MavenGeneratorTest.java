@@ -167,6 +167,30 @@ class MavenGeneratorTest {
         performTest();
     }
 
+    @Test
+    void bundledArtifacts() throws Exception {
+        addMd(
+                """
+                <metadata xmlns="http://fedorahosted.org/xmvn/METADATA/3.2.0">
+                    <artifacts>
+                        <artifact>
+                            <groupId>org.postgresql</groupId>
+                            <artifactId>postgresql</artifactId>
+                            <version>42.7.15</version>
+                            <path>/usr/share/java/postgresql-jdbc/postgresql.jar</path>
+                            <properties>
+                                <bundledArtifacts>com.ongres.scram:scram-client:jar:3.4-SNAPSHOT;com.ongres.scram:scram-common:jar::;com.example:native:so:linux:1;invalid</bundledArtifacts>
+                            </properties>
+                        </artifact>
+                    </artifacts>
+                </metadata>""");
+        expectProv("mvn(org.postgresql:postgresql) = 42.7.15");
+        expectProv("bundled(mvn(com.ongres.scram:scram-client)) = 3.4.SNAPSHOT");
+        expectProv("bundled(mvn(com.ongres.scram:scram-common))");
+        expectProv("bundled(mvn(com.example:native:so:linux:)) = 1");
+        performTest();
+    }
+
     @Disabled("XMvn always ignores invalid metadata files")
     @Test
     void emptyMetadataFile() throws Exception {
